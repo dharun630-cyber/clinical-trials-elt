@@ -8,12 +8,8 @@ terraform {
     }
   }
 
-  # Remote state, not local - state living only on one laptop is the classic
-  # Terraform mistake, and it breaks the moment state and reality disagree.
-  # Create this bucket once, by hand, before the first `terraform init`:
-  #   gcloud storage buckets create gs://YOUR_PROJECT_ID-tfstate --location=us-central1
   backend "gcs" {
-    bucket = "REPLACE_WITH_YOUR_PROJECT_ID-tfstate"
+    bucket = "market-data-505312-tfstate"
     prefix = "clinical-trials-elt"
   }
 }
@@ -21,6 +17,17 @@ terraform {
 provider "google" {
   project = var.project_id
   region  = var.region
+}
+
+resource "google_project_service" "cloudresourcemanager" {
+  # Enabled first, on its own: IAM operations (project IAM bindings, and
+  # apparently enabling sts.googleapis.com too) depend on this API being
+  # active, and a project that has never had Terraform-managed IAM before
+  # won't have it on already. Discovered the hard way - the fix is one
+  # resource with an explicit depends_on, not a manual console click that
+  # the next person to run this wouldn't know they needed.
+  service            = "cloudresourcemanager.googleapis.com"
+  disable_on_destroy = false
 }
 
 resource "google_project_service" "required" {
@@ -32,4 +39,5 @@ resource "google_project_service" "required" {
   ])
   service            = each.key
   disable_on_destroy = false
+  depends_on         = [google_project_service.cloudresourcemanager]
 }

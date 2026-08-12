@@ -1,10 +1,3 @@
-# Workload Identity Federation instead of a downloaded service account key.
-# A JSON key is a long-lived secret that has to be stored somewhere (a
-# GitHub secret) and rotated forever after; WIF lets GitHub Actions trade a
-# short-lived OIDC token for GCP credentials on every run, so there is no
-# standing credential to leak or rotate at all. More setup than a key, but
-# it is the current recommended pattern for exactly this use case.
-
 resource "google_iam_workload_identity_pool" "github" {
   workload_identity_pool_id = "github-actions-pool"
   display_name              = "GitHub Actions"
@@ -21,8 +14,6 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.repository" = "assertion.repository"
   }
 
-  # Restrict to this exact repo, so a token from any other GitHub repo
-  # can never be exchanged for credentials to this pipeline.
   attribute_condition = "assertion.repository == \"${var.github_repo}\""
 
   oidc {
@@ -42,15 +33,17 @@ resource "google_service_account_iam_member" "github_can_impersonate" {
 }
 
 resource "google_project_iam_member" "elt_pipeline_bq_data" {
-  project = var.project_id
-  role    = "roles/bigquery.dataEditor"
-  member  = "serviceAccount:${google_service_account.elt_pipeline.email}"
+  project    = var.project_id
+  role       = "roles/bigquery.dataEditor"
+  member     = "serviceAccount:${google_service_account.elt_pipeline.email}"
+  depends_on = [google_project_service.cloudresourcemanager]
 }
 
 resource "google_project_iam_member" "elt_pipeline_bq_job" {
-  project = var.project_id
-  role    = "roles/bigquery.jobUser"
-  member  = "serviceAccount:${google_service_account.elt_pipeline.email}"
+  project    = var.project_id
+  role       = "roles/bigquery.jobUser"
+  member     = "serviceAccount:${google_service_account.elt_pipeline.email}"
+  depends_on = [google_project_service.cloudresourcemanager]
 }
 
 resource "google_storage_bucket_iam_member" "elt_pipeline_gcs" {
