@@ -1,0 +1,2 @@
+requests==2.33.1
+google-cloud-storage==3.13.1

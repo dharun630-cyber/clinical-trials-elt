@@ -1,0 +1,65 @@
+name: ELT Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 8 * * *' # daily, 08:00 UTC - trials data refreshes on weekdays, this comfortably covers it
+  workflow_dispatch: # manual trigger, useful for testing without waiting for the schedule
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Test extractor
+        run: pytest tests/ -v
+      - name: Validate dbt project structure
+        run: dbt parse --no-partial-parse
+        working-directory: dbt_project
+        env:
+          DBT_PROFILES_DIR: ${{ github.workspace }}/.github/dbt
+          DBT_PROJECT: dummy-project-for-parsing-only
+
+  run-pipeline:
+    needs: test
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # required to request the OIDC token WIF exchanges for GCP credentials
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.SERVICE_ACCOUNT_EMAIL }}
+
+      - name: Extract
+        run: python extractor/extract.py
+        env:
+          GCS_BUCKET: ${{ vars.GCS_BUCKET }}
+
+      - name: Transform (dbt run + test)
+        working-directory: dbt_project
+        env:
+          DBT_PROFILES_DIR: ${{ github.workspace }}/.github/dbt
+          DBT_PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          dbt run
+          dbt test

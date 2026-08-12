@@ -1,0 +1,5 @@
+-r extractor/requirements.txt
+dbt-core==1.12.2
+dbt-bigquery==1.12.0
+pytest==9.1.1
+ruff

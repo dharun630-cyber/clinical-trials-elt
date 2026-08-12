@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: fct_trials
+    description: One row per trial, cleaned and typed.
+    columns:
+      - name: nct_id
+        tests:
+          - not_null
+          - unique
+
+  - name: dim_sponsors
+    description: One row per distinct sponsor, with trial and enrollment counts.
+    columns:
+      - name: sponsor_name
+        tests:
+          - not_null
+
+  - name: mart_trials_by_condition_and_phase
+    description: Trial counts and total enrollment, grouped by condition, phase, and status.

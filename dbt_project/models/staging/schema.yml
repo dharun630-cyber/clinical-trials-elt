@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: stg_clinical_trials
+    description: One row per clinical trial, flattened from the raw JSON.
+    columns:
+      - name: nct_id
+        description: Unique trial identifier (e.g. NCT05123456).
+        tests:
+          - not_null
+          - unique
+      - name: overall_status
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - RECRUITING
+                  - NOT_YET_RECRUITING
+                  - ACTIVE_NOT_RECRUITING
+                  - COMPLETED
+                  - TERMINATED
+                  - WITHDRAWN
+                  - SUSPENDED
+                  - ENROLLING_BY_INVITATION
+                  - UNKNOWN
+      - name: lead_sponsor_class
+        tests:
+          - accepted_values:
+              arguments:
+                values: [INDUSTRY, NIH, FED, OTHER_GOV, NETWORK, OTHER, INDIV, UNKNOWN]
+              config:
+                severity: warn # sponsor class enum is less rigorously documented than status - warn, don't fail the build over it

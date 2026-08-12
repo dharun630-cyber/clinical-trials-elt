@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: raw
+    dataset: raw_data
+    tables:
+      - name: clinical_trials_raw
+        description: >
+          External table over the extractor's NDJSON output in GCS. One row
+          per line, one JSON column ('data') holding the full ClinicalTrials.gov
+          study record. No load step - this reads the GCS files directly.

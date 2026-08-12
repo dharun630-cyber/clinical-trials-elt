@@ -1,0 +1,10 @@
+clinical_trials_elt:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('DBT_PROJECT') }}"
+      dataset: analytics
+      location: us-central1
+      threads: 4
